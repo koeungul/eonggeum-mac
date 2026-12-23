@@ -227,9 +227,11 @@ struct Art: View {
     var width: CGFloat = 24
     var height: CGFloat = 24
     var color: Color? = nil
+    /// Shown instead of the bundled artwork.
+    var picture: NSImage? = nil
     var body: some View {
         Group {
-            if let image = Media.image(name) {
+            if let image = picture ?? Media.image(name) {
                 Image(nsImage: image).resizable().scaledToFit()
             } else {
                 Image(systemName: fallback).font(.system(size: min(width, height) * 0.74)).foregroundStyle(color ?? p.icon)
@@ -245,12 +247,10 @@ struct Flower: View {
     var important: Bool = false
     var size: CGFloat = 26
     var body: some View {
-        if level < 6, let hex = p.petal, let image = FlowerColor.image(level: level, important: important, hex: hex) {
-            Image(nsImage: image).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
-        } else {
-            Art(name: important && level == 0 ? "flower-important" : "flower\(level)",
-                fallback: "camera.aperture", width: size, height: size, color: level > 0 ? p.green : p.idle)
-        }
+        // One view for every state: swapping views would cut off the click animation.
+        let recolored = level < 6 ? p.petal.flatMap { FlowerColor.image(level: level, important: important, hex: $0) } : nil
+        Art(name: important && level == 0 ? "flower-important" : "flower\(level)",
+            fallback: "camera.aperture", width: size, height: size, color: level > 0 ? p.green : p.idle, picture: recolored)
     }
 }
 struct Card<Content: View>: View {
