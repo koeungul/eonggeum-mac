@@ -8,8 +8,10 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 
 struct Palette {
     let dark: Bool
+    /// The person's own page color for the light theme.
+    var lightPage: UInt32? = nil
     private func color(_ darkValue: UInt32, _ lightValue: UInt32) -> Color { Color(hex: dark ? darkValue : lightValue) }
-    var page: Color { color(0x0B0C0D, 0xEDF1F6) }
+    var page: Color { color(0x0B0C0D, lightPage ?? PageColor.standard) }
     var rail: Color { color(0x101112, 0xFFFFFF) }
     var card: Color { color(0x1D1E20, 0xFFFFFF) }
     var control: Color { color(0x27292C, 0xF4F7FA) }
@@ -31,6 +33,39 @@ struct Palette {
     var redText: Color { color(0xFF9BA8, 0x951414) }
 }
 
+/// Page colors offered for the light theme.
+enum PageColor {
+    static let standard: UInt32 = 0xEDF1F6
+    static let presets: [(name: String, hex: UInt32)] = [
+        ("기본", standard), ("회색", 0xF0F0F0), ("크림", 0xF8F1E2), ("분홍", 0xFAE8ED),
+        ("연두", 0xE7F3E4), ("하늘", 0xDDEDFA), ("보라", 0xEDE8F8)
+    ]
+    static func hex(_ color: Color) -> UInt32? {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((min(1, max(0, value)) * 255).rounded()) }
+        return byte(rgb.redComponent) << 16 | byte(rgb.greenComponent) << 8 | byte(rgb.blueComponent)
+    }
+    /// Mixes in just enough white to keep the gray text on the page readable (4.5:1).
+    static func readable(_ hex: UInt32) -> UInt32 {
+        for step in 0...50 {
+            let white = Double(step) / 50
+            func mix(_ shift: UInt32) -> UInt32 {
+                let value = Double(hex >> shift & 255)
+                return UInt32((value + (255 - value) * white).rounded())
+            }
+            let mixed = mix(16) << 16 | mix(8) << 8 | mix(0)
+            if luminance(mixed) >= 0.77 { return mixed }
+        }
+        return 0xFFFFFF
+    }
+    static func luminance(_ hex: UInt32) -> Double {
+        func linear(_ shift: UInt32) -> Double {
+            let value = Double(hex >> shift & 255) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    }
+}
 extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 255) / 255,

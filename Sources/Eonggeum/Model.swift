@@ -140,6 +140,8 @@ struct Preferences: Codable, Equatable {
     var appearance: Appearance = .dark
     // Missing in notebooks saved before seasons existed; nil means no seasonal effect.
     var season: Season?
+    // The light theme's page color as 0xRRGGBB; nil means the standard one.
+    var lightPage: UInt32?
     var reminders = false
     var planReminder = true
     var journalReminder = true

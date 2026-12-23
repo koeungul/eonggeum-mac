@@ -65,6 +65,8 @@ struct SettingsView: View {
     @ViewState private var result: String?
     @ViewState private var permission = Reminders.Permission.allowed
     @ViewState private var asking = false
+    @ViewState private var picked: Color?
+    @ViewState private var saveColor: Task<Void, Never>?
     var config: Preferences { store.book.settings }
     var body: some View {
         VStack(alignment: .leading, spacing: layout.verticalGap) {
@@ -183,10 +185,65 @@ struct SettingsView: View {
                     store.settings { $0.appearance = value }
                 }
                 divider
+                pageColor
+                divider
                 rowPicker("계절", options: Season.allCases, value: config.season ?? .basic, label: \.rawValue) { value in
                     store.settings { $0.season = value }
                 }
             }
+        }
+    }
+    var pageColor: some View {
+        let current = config.lightPage ?? PageColor.standard
+        let custom = !PageColor.presets.contains { $0.hex == current }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text("배경색").font(.eong(18, .medium)).accessibilityHidden(true)
+                Spacer(minLength: 16)
+                ForEach(PageColor.presets, id: \.hex) { preset in
+                    Button { choosePage(preset.hex) } label: {
+                        Circle().fill(Color(hex: preset.hex))
+                            .overlay { Circle().strokeBorder(Color.black.opacity(0.14), lineWidth: 1) }
+                            .frame(width: 22, height: 22)
+                            .padding(3)
+                            .overlay { if preset.hex == current { Circle().strokeBorder(p.green, lineWidth: 2) } }
+                            .frame(width: 32, height: 40).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help(preset.name)
+                    .accessibilityLabel("배경색 \(preset.name)")
+                    .accessibilityAddTraits(preset.hex == current ? .isSelected : [])
+                }
+                ColorPicker("배경색 직접 고르기", selection: Binding(get: { picked ?? Color(hex: current) }, set: pickPage),
+                            supportsOpacity: false)
+                    .labelsHidden().fixedSize().help("직접 고르기")
+                    .padding(3)
+                    .overlay { if custom { RoundedRectangle(cornerRadius: 8).strokeBorder(p.green, lineWidth: 2) } }
+                    .padding(.leading, 6).padding(.trailing, -3)
+            }.frame(minHeight: 64)
+            if let pageColorHint {
+                Text(pageColorHint).font(.eong(15)).foregroundStyle(p.muted)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+            }
+        }
+    }
+    var pageColorHint: String? {
+        if p.dark { return "배경색은 밝은 테마일 때 보여요." }
+        guard let picked, let hex = PageColor.hex(picked), PageColor.readable(hex) != hex else { return nil }
+        return "글자가 잘 보이도록 고른 색을 더 밝게 적용했어요."
+    }
+    func choosePage(_ hex: UInt32) {
+        saveColor?.cancel()
+        picked = nil
+        store.settings { $0.lightPage = hex == PageColor.standard ? nil : hex }
+    }
+    /// The color panel reports every step of a drag, so save once it rests.
+    func pickPage(_ color: Color) {
+        picked = color
+        saveColor?.cancel()
+        saveColor = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let hex = PageColor.hex(color) else { return }
+            store.settings { $0.lightPage = PageColor.readable(hex) }
         }
     }
     func rowPicker<Option: Hashable & Identifiable>(_ title: String, options: [Option], value: Option,
