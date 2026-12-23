@@ -159,6 +159,14 @@ struct Notebook: Codable, Equatable {
     var entries: [JournalEntry] = []
     var drafts: [JournalEntry] = []
     var settings = Preferences()
+    // Missing in notebooks saved before the pet turtle arrived.
+    var pet: Pet?
+
+    mutating func reward(_ key: String, affection: Int, snacks: Int) {
+        var next = pet ?? Pet()
+        next.reward(key, affection: affection, snacks: snacks)
+        pet = next
+    }
 }
 
 enum NotebookError: LocalizedError {
@@ -260,6 +268,7 @@ final class NotebookStore: ObservableObject {
             }
             if let index = next.goals.firstIndex(where: { $0.id == goal.id }) { next.goals[index] = goal }
             else { next.goals.append(goal) }
+            if goal.done { next.reward("goal:\(goal.id)", affection: 5, snacks: 1) }
         }
     }
     func removeGoal(_ goal: Goal) { commit { $0.goals.removeAll { $0.id == goal.id } } }
@@ -280,6 +289,7 @@ final class NotebookStore: ObservableObject {
                 next.plans.append(plan)
                 if plan.important { next.planOrder?[plan.day.id]?.insert(plan.id, at: 0) }
             }
+            if plan.done { next.reward("plan:\(plan.id)", affection: 3, snacks: 1) }
         }
     }
     func reorder(_ plan: Plan, by offset: Int) {
@@ -320,6 +330,7 @@ final class NotebookStore: ObservableObject {
             next.entries.removeAll { $0.day == entry.day }
             next.entries.append(entry)
             next.drafts.removeAll { $0.day == entry.day }
+            if entry.hasContent { next.reward("entry:\(entry.day.id)", affection: 8, snacks: 2) }
         }
     }
     func saveDraft(_ draft: JournalEntry) {
@@ -338,6 +349,16 @@ final class NotebookStore: ObservableObject {
     @discardableResult
     func settings(_ change: (inout Preferences) -> Void) -> Bool {
         commit { change(&$0.settings) }
+    }
+    // The same turtle until the first save, so its hunger clock does not restart on every read.
+    private let newPet = Pet()
+    var pet: Pet { book.pet ?? newPet }
+    func pet(_ change: (inout Pet) -> Void) {
+        commit { next in
+            var pet = next.pet ?? newPet
+            change(&pet)
+            next.pet = pet
+        }
     }
     func backup(to url: URL) throws { try Self.encode(book).write(to: url, options: .atomic) }
     func previewBackup(at url: URL) throws -> Notebook {

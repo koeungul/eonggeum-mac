@@ -234,9 +234,8 @@ struct PlannerView: View {
                 HStack(spacing: 14) {
                     Text(plan.text)
                         .font(.eong(18, plan.important ? .semibold : .medium))
-                        .foregroundStyle(plan.important ? p.redText : p.text)
+                        .foregroundStyle(p.text)
                         .lineLimit(2)
-                    if plan.important { Art(name: "plan-star", fallback: "star", color: p.star) }
                     Spacer(minLength: 0)
                     Image(systemName: "ellipsis").foregroundStyle(p.icon)
                         .frame(width: 28)

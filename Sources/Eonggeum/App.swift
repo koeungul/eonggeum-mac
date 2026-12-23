@@ -99,9 +99,12 @@ struct RootView: View {
                             }
                         }
                         .frame(maxWidth: layout.bodyWidth, alignment: .leading)
-                        .padding(.horizontal, layout.margin).padding(.top, layout.stacked ? 12 : 28).padding(.bottom, 20)
+                        .padding(.horizontal, layout.margin).padding(.top, layout.stacked ? 12 : 28)
+                        // Leaves room to scroll the last card clear of the turtle.
+                        .padding(.bottom, store.pet.hidden ? 20 : 84)
                         .frame(maxWidth: .infinity, alignment: .top)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay(alignment: .bottom) { if !store.pet.hidden { PetStage() } }
                     bottomNavigation
                 }
                 .environment(\.pageLayout, layout)
@@ -212,6 +215,14 @@ enum Verification {
         try require(PageColor.presets.allSatisfy { PageColor.readable($0.hex) == $0.hex } &&
                     [0x000000, 0xFF0000, 0x0000FF, 0x102030].allSatisfy { PageColor.luminance(PageColor.readable($0)) >= 0.77 },
                     "page colors stay readable")
+        try require(store.pet.affection == 11 && store.pet.snacks == 6, "plan and journal rewards")
+        plan.done = false; _ = store.setPlan(plan); plan.done = true; _ = store.setPlan(plan); _ = store.saveEntry(entry)
+        try require(store.pet.affection == 11 && store.pet.snacks == 6, "each reward counts once")
+        store.pet { $0.feed() }
+        for _ in 0..<5 { store.pet { $0.stroke() } }
+        let pet = NotebookStore(directory: folder).pet
+        try require(pet == store.pet && pet.affection == 16 && pet.snacks == 5 && pet.strokesLeft() == 0, "care persists")
+        try require(pet.fullness() > 84 && pet.fullness(at: Date().addingTimeInterval(100 * 3600)) == 0, "fullness goes down")
         let backup = folder.appendingPathComponent("Manual.json")
         try store.backup(to: backup)
         let snapshot = try store.previewBackup(at: backup)

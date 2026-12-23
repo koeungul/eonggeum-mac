@@ -81,7 +81,7 @@ struct SettingsView: View {
             Columns(leadingWidth: min(384, layout.leftWidth)) {
                 profile
             } trailing: {
-                VStack(spacing: 18) { notifications; data; appearance }
+                VStack(spacing: 18) { notifications; data; appearance; companion }
             }
         }
         .onAppear { if config.reminders { refreshReminders() } }
@@ -255,6 +255,14 @@ struct SettingsView: View {
                 ForEach(options) { Text($0[keyPath: label]).tag($0) }
             }.labelsHidden().pickerStyle(.segmented).fixedSize()
         }.frame(minHeight: 64)
+    }
+    var companion: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 0) {
+                CardHeadline(title: "반려거북이") { EmptyView() }
+                rowToggle("화면에서 함께 지내기", value: !store.pet.hidden) { value in store.pet { $0.hidden = !value } }
+            }
+        }
     }
     var divider: some View { Rectangle().fill(p.line).frame(height: 1) }
     var reminderLabel: String {
