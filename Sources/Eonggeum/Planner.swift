@@ -195,10 +195,6 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "하루 계획") {
-                    if !plans.isEmpty {
-                        Text("\(plans.filter(\.done).count) / \(plans.count) 완료").font(.eong(16, .medium))
-                            .foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.8)
-                    }
                     ActionButton(title: "계획 추가", icon: "plus.circle") { sheet = .plan(nil) }
                 }
                 if plans.isEmpty { EmptyLine(text: "이날의 하루 계획이 없어요.") }
