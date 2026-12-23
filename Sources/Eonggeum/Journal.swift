@@ -116,13 +116,17 @@ struct JournalWorkspace: View {
                         }
                     }
                 } else {
-                    VStack(spacing: 14) {
-                        Art(name: "calendar-empty", fallback: "tortoise", width: 42, height: 42).playful(.turtle, tappable: true)
-                        Text("아직 작성한 하루기록이 없어요.").font(.eong(17)).foregroundStyle(p.muted)
-                        ActionButton(title: store.draft(on: day) == nil ? "기록하기" : "임시저장 이어쓰기", tone: .primary) { openEditor(day) }
+                    let drafted = store.draft(on: day) != nil
+                    Button { openEditor(day) } label: {
+                        Text(drafted ? "작성하던 하루기록이 있어요." : "아직 작성한 하루기록이 없어요.")
+                            .font(.eong(17)).foregroundStyle(p.muted)
+                            .frame(maxWidth: .infinity, minHeight: 170)
+                            .background(p.control, in: .rect(cornerRadius: 8))
+                            .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, minHeight: 170)
-                    .background(p.control, in: .rect(cornerRadius: 8))
+                    .buttonStyle(.plain)
+                    .help(drafted ? "눌러서 이어 쓰기" : "눌러서 기록하기")
+                    .accessibilityHint(drafted ? "이어서 쓸 수 있어요." : "기록을 쓸 수 있어요.")
                 }
             }
         }
