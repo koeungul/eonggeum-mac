@@ -189,9 +189,9 @@ struct SettingsView: View {
                     store.settings { $0.lightPage = hex == PageColor.standard ? nil : hex }
                 }
                 divider
-                ColorRow(title: "꽃 색", presets: FlowerColor.presets, current: config.flower ?? FlowerColor.standard,
+                ColorRow(title: "꽃 색", presets: FlowerColor.presets, current: config.petal ?? FlowerColor.standard,
                          flowers: true, fit: FlowerColor.visible, fitNote: "꽃이 잘 보이도록 고른 색을 조금 조절했어요.") { hex in
-                    store.settings { $0.flower = hex == FlowerColor.standard ? nil : hex }
+                    store.settings { $0.petal = hex == FlowerColor.standard ? nil : hex }
                 }
                 divider
                 rowPicker("계절", options: Season.allCases, value: config.season ?? .basic, label: \.rawValue) { value in

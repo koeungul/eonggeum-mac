@@ -10,8 +10,8 @@ struct Palette {
     let dark: Bool
     /// The person's own page color for the light theme.
     var lightPage: UInt32? = nil
-    /// The person's own color for finished flowers.
-    var flower: UInt32? = nil
+    /// The person's own color for petals that are not filled in yet.
+    var petal: UInt32? = nil
     private func color(_ darkValue: UInt32, _ lightValue: UInt32) -> Color { Color(hex: dark ? darkValue : lightValue) }
     var page: Color { color(0x0B0C0D, lightPage ?? PageColor.standard) }
     var rail: Color { color(0x101112, 0xFFFFFF) }
@@ -68,25 +68,40 @@ enum PageColor {
         return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
     }
 }
-/// Colors offered for finished flowers.
+/// Colors offered for the petals that are not filled in yet. Finished parts are always green.
 enum FlowerColor {
-    static let standard: UInt32 = 0x74E072
+    static let standard: UInt32 = 0xEDF3FF
+    static let filled: UInt32 = 0x74E072
     static let presets: [(name: String, hex: UInt32)] = [
-        ("기본", standard), ("분홍", 0xFF9EBB), ("빨강", 0xF2786D), ("주황", 0xFFA959),
-        ("노랑", 0xF7C93E), ("하늘", 0x5FB2F5), ("보라", 0xA98BEB)
+        ("기본", standard), ("분홍", 0xFFD9E4), ("살구", 0xFFDDC7), ("노랑", 0xFFEDB0),
+        ("하늘", 0xC9E5FF), ("보라", 0xE2D8FB), ("회색", 0xE4E4E4)
     ]
-    /// Keeps finished flowers apart from the pale unfinished ones and from the dark card.
+    /// Keeps petals apart from the card behind them and from the green that fills them.
     static func visible(_ hex: UInt32) -> UInt32 {
-        let dimmed = PageColor.mixed(hex, with: 0) { PageColor.luminance($0) <= 0.72 }
-        return PageColor.mixed(dimmed, with: 255) { PageColor.luminance($0) >= 0.08 }
+        let dimmed = PageColor.mixed(hex, with: 0) { PageColor.luminance($0) <= 0.9 }
+        let lit = PageColor.mixed(dimmed, with: 255) { PageColor.luminance($0) >= 0.08 }
+        return PageColor.mixed(lit, with: 255) { color in
+            zip(parts(color), parts(filled)).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) } >= 90 * 90
+        }
+    }
+    private static func parts(_ hex: UInt32) -> [Double] { [16, 8, 0].map { Double(hex >> UInt32($0) & 255) } }
+    /// A stronger shade of the same color, for important plans.
+    private static func strong(_ hex: UInt32) -> [Double] {
+        let rgb = parts(hex)
+        let color = NSColor(srgbRed: rgb[0] / 255, green: rgb[1] / 255, blue: rgb[2] / 255, alpha: 1)
+        let deep = NSColor(colorSpace: .sRGB, hue: color.hueComponent, saturation: min(1, color.saturationComponent * 2.2),
+                           brightness: color.brightnessComponent * 0.96, alpha: 1)
+        return [deep.redComponent, deep.greenComponent, deep.blueComponent].map { Double($0) * 255 }
     }
 
     // Only one color is in use at a time, so earlier ones are dropped.
     private static var cache: (hex: UInt32, images: [Int: NSImage]) = (standard, [:])
-    /// The flower artwork with its green part changed and the rest left as drawn.
-    static func image(level: Int, hex: UInt32) -> NSImage? {
+    /// The flower artwork with its unfilled petals changed and the green left as drawn.
+    static func image(level: Int, important: Bool = false, hex: UInt32) -> NSImage? {
         if cache.hex != hex { cache = (hex, [:]) }
-        if let image = cache.images[level] { return image }
+        let strongly = important && level == 0
+        let key = strongly ? -1 : level
+        if let image = cache.images[key] { return image }
         guard let source = Media.image("flower\(level)"),
               let art = source.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let context = CGContext(data: nil, width: art.width, height: art.height, bitsPerComponent: 8, bytesPerRow: art.width * 4,
@@ -94,8 +109,7 @@ enum FlowerColor {
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.draw(art, in: CGRect(x: 0, y: 0, width: art.width, height: art.height))
         guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        func parts(_ hex: UInt32) -> [Double] { [16, 8, 0].map { Double(hex >> UInt32($0) & 255) } }
-        let pale = parts(0xEDF3FF), green = parts(standard), chosen = parts(hex)
+        let pale = parts(standard), green = parts(filled), chosen = strongly ? strong(hex) : parts(hex)
         let span = zip(green, pale).map { $0 - $1 }
         let length = span.reduce(0) { $0 + $1 * $1 }
         for i in stride(from: 0, to: art.width * art.height * 4, by: 4) where pixels[i + 3] > 0 {
@@ -104,12 +118,12 @@ enum FlowerColor {
             let along = (0..<3).reduce(0) { $0 + (Double(pixels[i + $1]) / alpha - pale[$1]) * span[$1] }
             let amount = min(1, max(0, along / length))
             for part in 0..<3 {
-                pixels[i + part] = UInt8(((pale[part] + (chosen[part] - pale[part]) * amount) * alpha).rounded())
+                pixels[i + part] = UInt8(((chosen[part] + (green[part] - chosen[part]) * amount) * alpha).rounded())
             }
         }
         guard let result = context.makeImage() else { return nil }
         let image = NSImage(cgImage: result, size: source.size)
-        cache.images[level] = image
+        cache.images[key] = image
         return image
     }
 }
@@ -231,7 +245,7 @@ struct Flower: View {
     var important: Bool = false
     var size: CGFloat = 26
     var body: some View {
-        if level > 0, let hex = p.flower, let image = FlowerColor.image(level: level, hex: hex) {
+        if level < 6, let hex = p.petal, let image = FlowerColor.image(level: level, important: important, hex: hex) {
             Image(nsImage: image).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
             Art(name: important && level == 0 ? "flower-important" : "flower\(level)",

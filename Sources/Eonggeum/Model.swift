@@ -142,8 +142,8 @@ struct Preferences: Codable, Equatable {
     var season: Season?
     // The light theme's page color as 0xRRGGBB; nil means the standard one.
     var lightPage: UInt32?
-    // The color of finished flowers as 0xRRGGBB; nil means the original green.
-    var flower: UInt32?
+    // The color of petals not yet filled in as 0xRRGGBB; nil means the original pale blue.
+    var petal: UInt32?
     var reminders = false
     var planReminder = true
     var journalReminder = true
