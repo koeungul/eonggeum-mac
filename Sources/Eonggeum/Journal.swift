@@ -21,7 +21,7 @@ struct JournalWorkspace: View {
                 JournalEditor(entry: entry) { composing = nil }
             } else {
                 HStack(spacing: 8) {
-                    Text("하루기록").font(.eong(30, .semibold))
+                    Text("하루기록").font(.eong(26, .semibold))
                     Spacer()
                     ActionButton(title: list ? "달력 보기" : "일기 목록", icon: list ? "calendar" : "list.bullet") { list.toggle() }
                     ActionButton(title: store.draft(on: day) == nil ? "기록하기" : "임시저장 이어쓰기", icon: "pencil", tone: .primary) {
@@ -86,7 +86,7 @@ struct JournalWorkspace: View {
         Card {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 0) {
-                    Text(day.fullLabel).font(.eong(22, .semibold)).lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+                    Text(day.fullLabel).font(.eong(18, .semibold)).lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
                     Spacer(minLength: 3)
                     if let entry = store.entry(on: day) {
                         detailButton("square.and.arrow.up", "공유") { sharing = entry }
@@ -182,7 +182,7 @@ struct JournalEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: layout.verticalGap) {
             HStack(spacing: 8) {
-                Text("하루기록").font(.eong(30, .semibold))
+                Text("하루기록").font(.eong(26, .semibold))
                 Spacer()
                 FieldLabel(text: entry.day.shortLabel)
                 ActionButton(title: "취소") { cancelPrompt = true }.keyboardShortcut(.cancelAction)
@@ -193,7 +193,7 @@ struct JournalEditor: View {
             Columns(trailingWidth: min(360, layout.leftWidth)) {
                 Card(padding: layout.compact ? 20 : 28) {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text(entry.day.fullLabel).font(.eong(22, .semibold))
+                        Text(entry.day.fullLabel).font(.eong(18, .semibold))
                         ZStack(alignment: .topLeading) {
                             RuledTextEditor(text: $entry.text, textColor: p.text, ruleColor: p.paperRule, caretColor: p.green)
                                 .frame(height: RuledTextEditor.row * 9 + 1)
@@ -213,7 +213,7 @@ struct JournalEditor: View {
                             }
                             MoodGrid(mood: $entry.mood)
                             Rectangle().fill(p.line).frame(height: 1)
-                            Text("날씨").font(.eong(22, .semibold))
+                            Text("날씨").font(.eong(18, .semibold))
                             HStack(spacing: 12) {
                                 ForEach(Weather.allCases) { weather in
                                     Button { entry.weather = entry.weather == weather ? nil : weather } label: {
@@ -397,7 +397,7 @@ struct ShareJournal: View {
     }
     var shareCard: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text(entry.day.fullLabel).font(.eong(22, .semibold))
+            Text(entry.day.fullLabel).font(.eong(18, .semibold))
             JournalMeta(entry: entry)
             if let photo = entry.photo { PhotoTile(data: photo, size: 180) }
             Text(entry.text).font(.eong(17)).lineSpacing(6).fixedSize(horizontal: false, vertical: true)

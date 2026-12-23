@@ -20,7 +20,7 @@ struct CalendarCard: View {
                 HStack(spacing: 0) {
                     arrow(false).padding(.leading, -12)
                     Button { jump = true } label: { 
-                        Text(day.monthLabel).font(.eong(layout.compact ? 20 : 26, .semibold))
+                        Text(day.monthLabel).font(.eong(layout.compact ? 18 : 22, .semibold))
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
                         .buttonStyle(.plain)
@@ -96,7 +96,7 @@ struct MonthPicker: View {
             HStack {
                 Button { year -= 1 } label: { Image(systemName: "chevron.left") }.buttonStyle(IconStyle()).disabled(year <= 1900)
                 Spacer()
-                Text("\(String(year))년").font(.eong(22, .semibold))
+                Text("\(String(year))년").font(.eong(18, .semibold))
                 Spacer()
                 Button { year += 1 } label: { Image(systemName: "chevron.right") }.buttonStyle(IconStyle()).disabled(year >= 2200)
             }
@@ -565,7 +565,7 @@ private struct DateSelectionCalendar: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 0) {
                 monthArrow(-1).padding(.leading, -12)
-                Text(month.monthLabel).font(.eong(22, .semibold))
+                Text(month.monthLabel).font(.eong(18, .semibold))
                 monthArrow(1)
                 Spacer()
                 ActionButton(title: "오늘") { month = Day.today.firstOfMonth; pick(.today) }

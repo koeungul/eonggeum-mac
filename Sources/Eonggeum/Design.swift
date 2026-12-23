@@ -251,7 +251,7 @@ struct CardHeadline<Trailing: View>: View {
     @ViewBuilder let trailing: Trailing
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).font(.eong(22, .semibold)).layoutPriority(1)
+            Text(title).font(.eong(18, .semibold)).layoutPriority(1)
             Spacer(minLength: 8)
             trailing
         }.frame(minHeight: 44)
@@ -274,7 +274,7 @@ struct SheetBody<Body: View, Footer: View>: View {
     @ViewBuilder var footer: Footer
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).font(.eong(26, .semibold))
+            Text(title).font(.eong(22, .semibold))
             content
             HStack(spacing: 8) { Spacer(); footer }
         }

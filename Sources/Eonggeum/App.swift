@@ -84,7 +84,7 @@ struct RootView: View {
                             switch destination {
                             case .planner:
                                 HStack {
-                                    Text("다이어리").font(.eong(30, .semibold))
+                                    Text("다이어리").font(.eong(26, .semibold))
                                     Spacer()
                                     FieldLabel(text: day.shortLabel)
                                 }.frame(minHeight: 48)
@@ -121,7 +121,7 @@ struct RootView: View {
     var locked: some View {
         VStack(spacing: 15) {
             Art(name: "brand", fallback: "tortoise", width: 64, height: 64).playful(.turtle, tappable: true)
-            Text("엉금엉금이 잠겨 있어요").font(.eong(26, .semibold))
+            Text("엉금엉금이 잠겨 있어요").font(.eong(22, .semibold))
             FieldLabel(text: "Mac 인증으로 내 기록을 열 수 있어요.")
             ActionButton(title: "잠금 해제", icon: "lock.open", tone: .primary, action: authenticate)
                 .disabled(unlocking).keyboardShortcut(.defaultAction)

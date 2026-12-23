@@ -71,7 +71,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: layout.verticalGap) {
             HStack {
-                Text("설정").font(.eong(30, .semibold))
+                Text("설정").font(.eong(26, .semibold))
                 Spacer()
                 if let result {
                     Label(result, systemImage: "checkmark").font(.eong(15, .medium)).foregroundStyle(p.greenText)
