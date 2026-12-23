@@ -70,7 +70,8 @@ struct RootView: View {
     @ViewState private var destination: Destination = .planner
     @ViewState private var day = Day.today
 
-    var p: Palette { Palette(dark: scheme == .dark, lightPage: store.book.settings.lightPage) }
+    var p: Palette { Palette(dark: scheme == .dark, lightPage: store.book.settings.lightPage,
+                                  flower: store.book.settings.flower) }
     var season: Season { store.book.settings.season ?? .basic }
     var body: some View {
         GeometryReader { geo in
@@ -212,6 +213,12 @@ enum Verification {
         try require(upgraded.season == nil, "settings saved before seasons existed")
         try require(store.settings { $0.lightPage = 0xFAE8ED } &&
                     NotebookStore(directory: folder).book.settings.lightPage == 0xFAE8ED, "page color persists")
+        try require(store.settings { $0.flower = 0xFF9EBB } &&
+                    NotebookStore(directory: folder).book.settings.flower == 0xFF9EBB, "flower color persists")
+        try require(FlowerColor.presets.allSatisfy { FlowerColor.visible($0.hex) == $0.hex } &&
+                    [0x000000, 0xFFFFFF, 0x0000FF, 0xFFFF00].allSatisfy { (0.08...0.72).contains(PageColor.luminance(FlowerColor.visible($0))) },
+                    "flower colors stay visible")
+        try require((1...6).allSatisfy { FlowerColor.image(level: $0, hex: 0xFF9EBB) != nil }, "recolored flowers")
         try require(PageColor.presets.allSatisfy { PageColor.readable($0.hex) == $0.hex } &&
                     [0x000000, 0xFF0000, 0x0000FF, 0x102030].allSatisfy { PageColor.luminance(PageColor.readable($0)) >= 0.77 },
                     "page colors stay readable")

@@ -163,7 +163,7 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "목표") {
-                    AddButton(title: "목표 추가") { sheet = .goal(nil) }
+                    PlusButton(title: "목표 추가") { sheet = .goal(nil) }
                 }
                 if goals.isEmpty { EmptyLine(text: "이날의 목표를 추가해 보세요.") }
                 ForEach(goals) { goal in
@@ -195,7 +195,7 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "하루 계획") {
-                    AddButton(title: "계획 추가") { sheet = .plan(nil) }
+                    PlusButton(title: "계획 추가") { sheet = .plan(nil) }
                 }
                 if plans.isEmpty { EmptyLine(text: "이날의 하루 계획이 없어요.") }
                 else { VStack(spacing: 2) { ForEach(plans) { plan in planRow(plan) } } }

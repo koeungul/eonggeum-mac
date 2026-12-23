@@ -234,6 +234,24 @@ final class PetBody: CALayer {
         trunk.add(swing("transform.translation.y", 0.6, -1.2, step / 2), forKey: "bob")
         head.add(swing("transform.rotation.z", -0.03, 0.06, step), forKey: "nod")
     }
+    /// Legs paddling slowly in the air while the turtle is held up.
+    func dangle() {
+        stopMoving()
+        let beat = 0.52
+        for (index, pair) in [nearLegs, farLegs].enumerated() {
+            for (side, leg) in pair.enumerated() {
+                leg.add(swing("transform.rotation.z", -0.55, 0.55, beat, delay: beat * (Double(side) + Double(index) * 0.5)), forKey: "paddle")
+                let hang = CABasicAnimation(keyPath: "transform.translation.y")
+                hang.fromValue = 3
+                hang.toValue = 3
+                hang.duration = 1
+                hang.repeatCount = .infinity
+                leg.add(hang, forKey: "hang")
+            }
+        }
+        trunk.add(swing("transform.translation.y", -0.8, 0.8, beat), forKey: "bob")
+        head.add(swing("transform.rotation.z", -0.12, 0.08, beat * 2), forKey: "look")
+    }
     static let mealTime = 2.6
     func eat() {
         stopMoving()
@@ -366,6 +384,10 @@ final class PetStageView: PetCanvas {
     private var reacting = false
     private var facing: CGFloat = 1
     private var placed = false
+    // Where the pointer took hold, and whether the turtle is off the ground.
+    private var grab: (start: CGPoint, offset: CGPoint)?
+    private var carried = false
+    private var falling = false
     private let snore = CATextLayer()
 
     override init() {
@@ -394,7 +416,7 @@ final class PetStageView: PetCanvas {
     }
     override func layout() {
         super.layout()
-        guard bounds.width > 0 else { return }
+        guard bounds.width > 0, !carried, !falling else { return }
         if !placed { placed = true; place(bounds.width * .random(in: 0.12...0.4)); return }
         if turtle.position.x > bounds.width - margin || turtle.position.y != bounds.height { restart() }
     }
@@ -402,7 +424,7 @@ final class PetStageView: PetCanvas {
         let level = pet?.level
         super.update(next)
         setAccessibilityLabel("반려거북이 \(next.name) 돌보기")
-        if level != next.level, placed { place(turtle.position.x) }
+        if level != next.level, placed, !carried, !falling { place(turtle.position.x) }
     }
 
     /// `awake` is false while another app is in use; `held` while the care panel is open.
@@ -410,7 +432,7 @@ final class PetStageView: PetCanvas {
         guard awake != self.awake || held != self.held else { return }
         self.awake = awake
         self.held = held
-        if !reacting { restart() }
+        if !reacting, !carried, !falling { restart() }
     }
     private func restart() {
         halt()
@@ -427,7 +449,7 @@ final class PetStageView: PetCanvas {
         quietly { turtle.setAsleep(false) }
         if placed { place(x) }
     }
-    override func willReact() { reacting = true; halt() }
+    override func willReact() { if carried { NSCursor.pop() }; reacting = true; carried = false; falling = false; grab = nil; halt() }
     override func didReact() { reacting = false; restart() }
 
     private func wander() {
@@ -492,16 +514,63 @@ final class PetStageView: PetCanvas {
     private var turtleFrame: CGRect {
         let x = turtle.presentation()?.position.x ?? turtle.position.x
         let size = CGSize(width: PetBody.space.width * turtleScale, height: PetBody.space.height * turtleScale)
-        return CGRect(x: x - size.width / 2, y: bounds.height - size.height, width: size.width, height: size.height)
+        return CGRect(x: x - size.width / 2, y: turtle.position.y - size.height, width: size.width, height: size.height)
     }
     /// Only the turtle itself takes clicks; everything around it reaches the page below.
     override func hitTest(_ point: NSPoint) -> NSView? {
         turtleFrame.contains(convert(point, from: superview)) ? self : nil
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) {}
+    override func mouseDown(with event: NSEvent) {
+        guard !falling, !reacting else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let x = turtle.presentation()?.position.x ?? turtle.position.x
+        grab = (point, CGPoint(x: x - point.x, y: bounds.height - point.y))
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let grab else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        if !carried {
+            guard hypot(point.x - grab.start.x, point.y - grab.start.y) > 4 else { return }
+            halt()
+            carried = true
+            if !still { turtle.dangle() }
+            NSCursor.closedHand.push()
+        }
+        let ceiling = convert(CGPoint(x: 0, y: window?.contentLayoutRect.maxY ?? 0), from: nil).y + PetBody.space.height * turtleScale
+        quietly {
+            turtle.position = CGPoint(x: min(max(margin, point.x + grab.offset.x), max(margin, bounds.width - margin)),
+                                      y: min(bounds.height, max(ceiling, point.y + grab.offset.y)))
+        }
+    }
     override func mouseUp(with event: NSEvent) {
-        if turtleFrame.contains(convert(event.locationInWindow, from: nil)) { onTap?(turtleFrame) }
+        guard grab != nil else { return }
+        grab = nil
+        if carried { drop() }
+        else if turtleFrame.contains(convert(event.locationInWindow, from: nil)) { onTap?(turtleFrame) }
+    }
+    /// Lets go: the turtle falls to the ground below, lands softly and walks on from there.
+    private func drop() {
+        NSCursor.pop()
+        carried = false
+        let from = turtle.position.y
+        let height = bounds.height - from
+        place(turtle.position.x)
+        guard !still, height > 1 else { return restart() }
+        falling = true
+        let fall = CABasicAnimation(keyPath: "position.y")
+        fall.fromValue = from
+        fall.toValue = bounds.height
+        fall.duration = min(0.75, 0.1 + sqrt(Double(height)) / 40)
+        fall.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        turtle.add(fall, forKey: "fall")
+        after(fall.duration) { [weak self] in
+            guard let self else { return }
+            falling = false
+            turtle.breathe()
+            turtle.cheer()
+            after(1) { [weak self] in self?.restart() }
+        }
     }
     override func accessibilityPerformPress() -> Bool { onTap?(turtleFrame); return true }
     override func accessibilityFrame() -> NSRect {

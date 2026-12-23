@@ -10,6 +10,8 @@ struct Palette {
     let dark: Bool
     /// The person's own page color for the light theme.
     var lightPage: UInt32? = nil
+    /// The person's own color for finished flowers.
+    var flower: UInt32? = nil
     private func color(_ darkValue: UInt32, _ lightValue: UInt32) -> Color { Color(hex: dark ? darkValue : lightValue) }
     var page: Color { color(0x0B0C0D, lightPage ?? PageColor.standard) }
     var rail: Color { color(0x101112, 0xFFFFFF) }
@@ -45,17 +47,18 @@ enum PageColor {
         return byte(rgb.redComponent) << 16 | byte(rgb.greenComponent) << 8 | byte(rgb.blueComponent)
     }
     /// Mixes in just enough white to keep the gray text on the page readable (4.5:1).
-    static func readable(_ hex: UInt32) -> UInt32 {
+    static func readable(_ hex: UInt32) -> UInt32 { mixed(hex, with: 255) { luminance($0) >= 0.77 } }
+    /// Moves a color towards white (255) or black (0) in small steps until it fits.
+    static func mixed(_ hex: UInt32, with end: Double, until fits: (UInt32) -> Bool) -> UInt32 {
         for step in 0...50 {
-            let white = Double(step) / 50
             func mix(_ shift: UInt32) -> UInt32 {
                 let value = Double(hex >> shift & 255)
-                return UInt32((value + (255 - value) * white).rounded())
+                return UInt32((value + (end - value) * Double(step) / 50).rounded()) << shift
             }
-            let mixed = mix(16) << 16 | mix(8) << 8 | mix(0)
-            if luminance(mixed) >= 0.77 { return mixed }
+            let color = mix(16) | mix(8) | mix(0)
+            if fits(color) { return color }
         }
-        return 0xFFFFFF
+        return hex
     }
     static func luminance(_ hex: UInt32) -> Double {
         func linear(_ shift: UInt32) -> Double {
@@ -63,6 +66,51 @@ enum PageColor {
             return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    }
+}
+/// Colors offered for finished flowers.
+enum FlowerColor {
+    static let standard: UInt32 = 0x74E072
+    static let presets: [(name: String, hex: UInt32)] = [
+        ("기본", standard), ("분홍", 0xFF9EBB), ("빨강", 0xF2786D), ("주황", 0xFFA959),
+        ("노랑", 0xF7C93E), ("하늘", 0x5FB2F5), ("보라", 0xA98BEB)
+    ]
+    /// Keeps finished flowers apart from the pale unfinished ones and from the dark card.
+    static func visible(_ hex: UInt32) -> UInt32 {
+        let dimmed = PageColor.mixed(hex, with: 0) { PageColor.luminance($0) <= 0.72 }
+        return PageColor.mixed(dimmed, with: 255) { PageColor.luminance($0) >= 0.08 }
+    }
+
+    // Only one color is in use at a time, so earlier ones are dropped.
+    private static var cache: (hex: UInt32, images: [Int: NSImage]) = (standard, [:])
+    /// The flower artwork with its green part changed and the rest left as drawn.
+    static func image(level: Int, hex: UInt32) -> NSImage? {
+        if cache.hex != hex { cache = (hex, [:]) }
+        if let image = cache.images[level] { return image }
+        guard let source = Media.image("flower\(level)"),
+              let art = source.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: art.width, height: art.height, bitsPerComponent: 8, bytesPerRow: art.width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(art, in: CGRect(x: 0, y: 0, width: art.width, height: art.height))
+        guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        func parts(_ hex: UInt32) -> [Double] { [16, 8, 0].map { Double(hex >> UInt32($0) & 255) } }
+        let pale = parts(0xEDF3FF), green = parts(standard), chosen = parts(hex)
+        let span = zip(green, pale).map { $0 - $1 }
+        let length = span.reduce(0) { $0 + $1 * $1 }
+        for i in stride(from: 0, to: art.width * art.height * 4, by: 4) where pixels[i + 3] > 0 {
+            let alpha = Double(pixels[i + 3]) / 255
+            // How green this pixel is, from the pale petal (0) to the finished one (1).
+            let along = (0..<3).reduce(0) { $0 + (Double(pixels[i + $1]) / alpha - pale[$1]) * span[$1] }
+            let amount = min(1, max(0, along / length))
+            for part in 0..<3 {
+                pixels[i + part] = UInt8(((pale[part] + (chosen[part] - pale[part]) * amount) * alpha).rounded())
+            }
+        }
+        guard let result = context.makeImage() else { return nil }
+        let image = NSImage(cgImage: result, size: source.size)
+        cache.images[level] = image
+        return image
     }
 }
 extension Color {
@@ -183,8 +231,12 @@ struct Flower: View {
     var important: Bool = false
     var size: CGFloat = 26
     var body: some View {
-        Art(name: important && level == 0 ? "flower-important" : "flower\(level)",
-            fallback: "camera.aperture", width: size, height: size, color: level > 0 ? p.green : p.idle)
+        if level > 0, let hex = p.flower, let image = FlowerColor.image(level: level, hex: hex) {
+            Image(nsImage: image).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+        } else {
+            Art(name: important && level == 0 ? "flower-important" : "flower\(level)",
+                fallback: "camera.aperture", width: size, height: size, color: level > 0 ? p.green : p.idle)
+        }
     }
 }
 struct Card<Content: View>: View {
@@ -309,6 +361,29 @@ struct PhotoTile: View {
 }
 
 /// A card's add or edit button: no box, with its text lined up with the card's right edge.
+/// The round plus from the Figma design (ic_add_24dp). Its ring ends where the card's content ends.
+struct PlusButton: View {
+    @Environment(\.palette) var p
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let image = Media.image("add") {
+                    Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "plus.circle").font(.system(size: 20))
+                }
+            }
+            .foregroundStyle(p.icon)
+            .frame(width: 24, height: 24)
+            .frame(width: 44, height: 44, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).padding(.trailing, -2)
+        .help(title).accessibilityLabel(title)
+    }
+}
 struct AddButton: View {
     var title: String
     var icon = "plus.circle"
