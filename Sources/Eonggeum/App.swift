@@ -236,7 +236,7 @@ enum Verification {
         store.removeEntry(on: day)
         try store.restore(snapshot)
         try require(store.entry(on: day) == entry && FileManager.default.fileExists(atPath: store.automaticBackup.path), "backup and restore")
-        try require(["brand", "mood-joy", "flower0", "flower6", "flower-important", "plan-edit", "plan-star",
+        try require(["brand", "mood-joy", "flower0", "flower6", "flower-important", "plan-edit", "plan-star", "add",
                      "plan-date", "plan-delete", "plan-close"].allSatisfy { Media.image($0) != nil }, "bundled artwork")
         try require(Weather.allCases.allSatisfy {
             Media.image($0.artwork(active: false)) != nil && Media.image($0.artwork(active: true)) != nil

@@ -365,11 +365,15 @@ struct PhotoTile: View {
 struct PlusButton: View {
     @Environment(\.palette) var p
     let title: String
+    /// Shows a pencil instead, for something that already exists.
+    var editing = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Group {
-                if let image = Media.image("add") {
+                if editing {
+                    Image(systemName: "pencil").font(.system(size: 19)).frame(width: 22, alignment: .trailing)
+                } else if let image = Media.image("add") {
                     Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                 } else {
                     Image(systemName: "plus.circle").font(.system(size: 20))
@@ -382,13 +386,5 @@ struct PlusButton: View {
         }
         .buttonStyle(.plain).padding(.trailing, -2)
         .help(title).accessibilityLabel(title)
-    }
-}
-struct AddButton: View {
-    var title: String
-    var icon = "plus.circle"
-    var action: () -> Void
-    var body: some View {
-        ActionButton(title: title, icon: icon, tone: .quiet, action: action).padding(.trailing, -14)
     }
 }

@@ -296,7 +296,7 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "메모") {
-                    AddButton(title: text == nil ? "메모 추가" : "메모 수정", icon: text == nil ? "plus.circle" : "pencil") { sheet = .memo }
+                    PlusButton(title: text == nil ? "메모 추가" : "메모 수정", editing: text != nil) { sheet = .memo }
                 }
                 Button { sheet = .memo } label: {
                     Text(text ?? "기억하고 싶은 내용을 남겨 보세요.")
