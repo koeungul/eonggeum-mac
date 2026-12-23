@@ -163,7 +163,7 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "목표") {
-                    ActionButton(title: "목표 추가", icon: "plus.circle") { sheet = .goal(nil) }
+                    AddButton(title: "목표 추가") { sheet = .goal(nil) }
                 }
                 if goals.isEmpty { EmptyLine(text: "이날의 목표를 추가해 보세요.") }
                 ForEach(goals) { goal in
@@ -195,10 +195,10 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "하루 계획") {
-                    ActionButton(title: "계획 추가", icon: "plus.circle") { sheet = .plan(nil) }
+                    AddButton(title: "계획 추가") { sheet = .plan(nil) }
                 }
                 if plans.isEmpty { EmptyLine(text: "이날의 하루 계획이 없어요.") }
-                ForEach(plans) { plan in planRow(plan) }
+                else { VStack(spacing: 2) { ForEach(plans) { plan in planRow(plan) } } }
             }
         }
     }
@@ -281,13 +281,13 @@ struct PlannerView: View {
         .overlay(alignment: .top) {
             if dropMarker == PlanDropMarker(plan: plan.id, after: false) {
                 Capsule().fill(p.green).frame(height: 2).padding(.horizontal, 8)
-                    .offset(y: -4).allowsHitTesting(false)
+                    .offset(y: -2).allowsHitTesting(false)
             }
         }
         .overlay(alignment: .bottom) {
             if dropMarker == PlanDropMarker(plan: plan.id, after: true) {
                 Capsule().fill(p.green).frame(height: 2).padding(.horizontal, 8)
-                    .offset(y: 4).allowsHitTesting(false)
+                    .offset(y: 2).allowsHitTesting(false)
             }
         }
         .onDrop(of: [PlanRowDrop.type], delegate: target)
@@ -297,7 +297,7 @@ struct PlannerView: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "메모") {
-                    ActionButton(title: text == nil ? "메모 추가" : "메모 수정", icon: text == nil ? "plus.circle" : "pencil") { sheet = .memo }
+                    AddButton(title: text == nil ? "메모 추가" : "메모 수정", icon: text == nil ? "plus.circle" : "pencil") { sheet = .memo }
                 }
                 Button { sheet = .memo } label: {
                     Text(text ?? "기억하고 싶은 내용을 남겨 보세요.")

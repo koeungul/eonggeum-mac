@@ -277,3 +277,13 @@ struct PhotoTile: View {
         }
     }
 }
+
+/// A card's add or edit button: no box, with its text lined up with the card's right edge.
+struct AddButton: View {
+    var title: String
+    var icon = "plus.circle"
+    var action: () -> Void
+    var body: some View {
+        ActionButton(title: title, icon: icon, tone: .quiet, action: action).padding(.trailing, -14)
+    }
+}
