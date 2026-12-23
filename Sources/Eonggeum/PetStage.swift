@@ -8,7 +8,7 @@ final class PetBody: CALayer {
     static let space = CGSize(width: 100, height: 76)
     private enum Tone {
         static let skin = 0xFFF4E1, far = 0xF1DFC0, skinEdge = 0xE3CBA2, shellEdge = 0x55C24F
-        static let ink = 0x544A3C, blush = 0xFFC2CC
+        static let ink = 0x544A3C
     }
     private let trunk = CALayer()
     private let head = CALayer()
@@ -122,7 +122,6 @@ final class PetBody: CALayer {
         knot.addPath(oval(64, 29, 6, 3, turn: 28))
         knot.addPath(oval(63, 35.5, 6, 3, turn: -14))
         head.addSublayer(shape(knot, fill: 0xFFFFFF, stroke: 0xE3EBDD, width: 0.7))
-        head.addSublayer(shape(oval(84, 48, 3.4, 2.1), fill: Tone.blush))
         eye.contentsScale = 4
         eye.path = oval(0, 0, 2.3, 2.5)
         eye.fillColor = color(Tone.ink)
@@ -134,10 +133,6 @@ final class PetBody: CALayer {
         let line = shape(lid, fill: nil, stroke: Tone.ink, width: 1.7)
         closedEye.addSublayer(line)
         head.addSublayer(closedEye)
-        let smile = CGMutablePath()
-        smile.move(to: CGPoint(x: 91.5, y: 49))
-        smile.addQuadCurve(to: CGPoint(x: 96.3, y: 47.6), control: CGPoint(x: 94.6, y: 50.4))
-        head.addSublayer(shape(smile, fill: nil, stroke: Tone.ink, width: 1.3))
         head.addSublayer(sprout)
         head.addSublayer(crown)
     }
