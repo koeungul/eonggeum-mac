@@ -18,7 +18,6 @@ struct Palette {
     var line: Color { color(0x323437, 0xE4E4E4) }
     var menuDivider: Color { color(0x323437, 0xEFEFEF) }
     var paperRule: Color { color(0x323437, 0xBAD2FF) }
-    var band: Color { color(0x323437, 0xD9E6FF) }
     var text: Color { color(0xF0F2F2, 0x404040) }
     var muted: Color { color(0xB1B6B8, 0x656565) }
     var icon: Color { color(0xA0A7AB, 0x777777) }
@@ -192,18 +191,14 @@ struct Card<Content: View>: View {
     @Environment(\.palette) var p
     @Environment(\.pageLayout) var layout
     var padding: CGFloat? = nil
-    var bandHeight: CGFloat = 8
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(p.band).frame(height: bandHeight)
-            content.frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, padding ?? layout.cardPadding)
-                .padding(.vertical, (padding ?? layout.cardPadding) - 4)
-        }
-        .background(p.card, in: .rect(cornerRadius: 6))
-        .clipShape(.rect(cornerRadius: 6))
-        .overlay(alignment: .top) { SeasonCap() }
+        content.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, padding ?? layout.cardPadding)
+            .padding(.vertical, (padding ?? layout.cardPadding) - 4)
+            .background(p.card, in: .rect(cornerRadius: 6))
+            .clipShape(.rect(cornerRadius: 6))
+            .overlay(alignment: .top) { SeasonCap() }
     }
 }
 struct ActionStyle: ButtonStyle {

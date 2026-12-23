@@ -15,7 +15,7 @@ struct CalendarCard: View {
         return day.monthCells
     }
     var body: some View {
-        Card(bandHeight: 20) {
+        Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 0) {
                     arrow(false).padding(.leading, -12)
