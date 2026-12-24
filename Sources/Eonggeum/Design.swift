@@ -377,6 +377,8 @@ struct PhotoTile: View {
 /// A card's add or edit button: no box, with its text lined up with the card's right edge.
 /// The round plus from the Figma design (ic_add_24dp). Its ring ends where the card's content ends.
 struct PlusButton: View {
+    /// The width of the ring; icons below it use the same width to share its center.
+    static let ring: CGFloat = 20
     @Environment(\.palette) var p
     let title: String
     /// Shows a pencil instead, for something that already exists.

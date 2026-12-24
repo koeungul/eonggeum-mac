@@ -191,6 +191,21 @@ enum Verification {
         try require(NotebookStore(directory: folder).plans(on: day).map(\.id) == order, "manual order persists on reopen")
         let other = Plan(day: day.shifted(days: 2), text: "다른 날짜")
         try require(store.setPlan(other) && !store.movePlan(other.id, relativeTo: plan.id, after: false, on: day), "reject cross-date reorder")
+        let saved = store.book
+        var finished = second
+        finished.done = true
+        try require(store.setPlan(finished) && store.plans(on: day).map(\.id) == [third.id, plan.id, second.id], "finished plans sink")
+        try require(!store.movePlan(second.id, relativeTo: third.id, after: false, on: day), "finished plans stay below")
+        try require(store.setPlan(second) && store.plans(on: day).map(\.id) == order, "undone plan returns to its place")
+        try require(store.overduePlans(before: day).isEmpty, "nothing overdue yet")
+        let later = day.shifted(days: 5)
+        try require(store.overduePlans(before: later).map(\.id) == [other.id] + order, "overdue plans, newest day first")
+        try require(store.bringToToday([third], today: later) && store.plans(on: later).map(\.id) == [third.id] &&
+                    store.overduePlans(before: later).count == 3, "bring one plan")
+        try require(store.bringToToday(store.overduePlans(before: later), today: later) &&
+                    store.overduePlans(before: later).isEmpty && store.plans(on: later).count == 4 &&
+                    store.plans(on: later).first?.id == plan.id && store.plans(on: day).isEmpty, "bring every plan")
+        try store.restore(saved)
         store.removePlan(second); store.removePlan(third)
         plan.done = true
         try require(store.setPlan(plan) && store.flower(on: day) == 6, "completed plan")

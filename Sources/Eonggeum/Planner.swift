@@ -112,10 +112,10 @@ struct MonthPicker: View {
 }
 
 private enum PlannerSheet: Identifiable {
-    case goal(Goal?), plan(Plan?), move(Plan), memo
+    case goal(Goal?), plan(Plan?), move(Plan), overdue, memo
     var id: String {
         switch self {
-        case .goal: "goal"; case .plan: "plan"; case .move: "move"; case .memo: "memo"
+        case .goal: "goal"; case .plan: "plan"; case .move: "move"; case .overdue: "overdue"; case .memo: "memo"
         }
     }
 }
@@ -123,6 +123,7 @@ struct PlannerView: View {
     @EnvironmentObject var store: NotebookStore
     @Environment(\.palette) var p
     @Environment(\.pageLayout) var layout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var day: Day
     @ViewState private var sheet: PlannerSheet?
     @ViewState private var deletePlan: Plan?
@@ -141,6 +142,7 @@ struct PlannerView: View {
             case .goal(let goal): GoalSheet(day: day, existing: goal)
             case .plan(let plan): PlanSheet(day: day, existing: plan)
             case .move(let plan): MoveSheet(plan: plan) { day = $0 }
+            case .overdue: OverdueSheet()
             case .memo: MemoSheet(day: day, text: store.book.memos[day.id] ?? "")
             }
         }
@@ -183,7 +185,8 @@ struct PlannerView: View {
                             Button("수정하기") { sheet = .goal(goal) }
                             Button("삭제하기", role: .destructive) { deleteGoal = goal }
                         } label: {
-                            Image(systemName: "ellipsis").foregroundStyle(p.icon).frame(width: 28, height: 28)
+                            Image(systemName: "ellipsis").foregroundStyle(p.icon)
+                                .frame(width: PlusButton.ring, height: 28).contentShape(Rectangle().inset(by: -6))
                         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("목표 더보기")
                     }.frame(minHeight: 32)
                 }
@@ -192,6 +195,7 @@ struct PlannerView: View {
     }
     var planCard: some View {
         let plans = store.plans(on: day)
+        let overdue = day == .today ? store.overduePlans().count : 0
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 CardHeadline(title: "하루 계획") {
@@ -199,7 +203,24 @@ struct PlannerView: View {
                 }
                 if plans.isEmpty { EmptyLine(text: "이날의 하루 계획이 없어요.") }
                 else { VStack(spacing: 2) { ForEach(plans) { plan in planRow(plan) } } }
+                if overdue > 0 { overdueRow(overdue) }
             }
+        }
+    }
+    /// A quiet line under today's plans, only while earlier plans are left undone.
+    func overdueRow(_ count: Int) -> some View {
+        VStack(spacing: 4) {
+            Rectangle().fill(p.menuDivider).frame(height: 1)
+            Button { sheet = .overdue } label: {
+                HStack(spacing: 0) {
+                    Text("못한 지난 계획 \(count)개").font(.eong(16)).foregroundStyle(p.muted)
+                    Spacer(minLength: 12)
+                    Text("오늘로 옮기기").font(.eong(16, .medium)).foregroundStyle(p.text)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).foregroundStyle(p.icon)
+                        .frame(width: PlusButton.ring).padding(.leading, 4)
+                }
+                .frame(minHeight: 36).contentShape(Rectangle())
+            }.buttonStyle(.plain)
         }
     }
     func planRow(_ plan: Plan) -> some View {
@@ -212,7 +233,8 @@ struct PlannerView: View {
             }
         )
         let target = PlanRowDrop(
-            plan: plan.id, height: rowHeight, dragged: $draggedPlan, marker: $dropMarker
+            plan: plan.id, height: rowHeight, dragged: $draggedPlan, marker: $dropMarker,
+            allows: { id in store.plans(on: plan.day).first { $0.id == id }?.done == plan.done }
         ) { id, after in
             store.movePlan(id, relativeTo: plan.id, after: after, on: plan.day)
         }
@@ -220,11 +242,15 @@ struct PlannerView: View {
             Button {
                 var edited = plan
                 edited.done.toggle()
-                store.setPlan(edited)
+                // The flower answers first, then the row slides to its new place.
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35).delay(0.3)) { _ = store.setPlan(edited) }
             } label: {
                 Flower(level: plan.done ? 6 : 0, important: plan.important)
+                    .transaction { $0.animation = nil } // Turns green at once, before the row slides.
+                    .geometryGroup()
                     .playful(.flower)
-                    .frame(width: 43, height: rowHeight)
+                    .padding(.leading, -2) // The petals start where the card's title starts.
+                    .frame(width: 34, height: rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
             }.buttonStyle(PlayButtonStyle())
                 .accessibilityLabel("\(plan.text) \(plan.done ? "완료 해제" : "완료")")
@@ -238,10 +264,9 @@ struct PlannerView: View {
                         .lineLimit(2)
                     Spacer(minLength: 0)
                     Image(systemName: "ellipsis").foregroundStyle(p.icon)
-                        .frame(width: 28)
+                        .frame(width: PlusButton.ring) // Centered below the plus.
                         .accessibilityHidden(true)
                 }
-                .padding(.leading, 2).padding(.trailing, 8)
                 .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight)
                 .contentShape(Rectangle())
             }
@@ -267,6 +292,7 @@ struct PlannerView: View {
                         edited.important.toggle()
                         store.setPlan(edited)
                     case .move: sheet = .move(plan)
+                    case .today: store.bringToToday([plan])
                     case .delete: deletePlan = plan
                     case .up: store.reorder(plan, by: -1)
                     case .down: store.reorder(plan, by: 1)
@@ -274,8 +300,12 @@ struct PlannerView: View {
                 } close: { openPlanMenu = nil }
             }
         }
-        .background(plan.important ? p.pink : openPlanMenu == plan.id ? p.control : .clear,
-                    in: .rect(cornerRadius: 6))
+        .background {
+            // Reaches past the content, so the flower and the dots stay in line with the card.
+            RoundedRectangle(cornerRadius: 6)
+                .fill(plan.important ? p.pink : openPlanMenu == plan.id ? p.control : .clear)
+                .padding(.horizontal, -10)
+        }
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
             if dropMarker == PlanDropMarker(plan: plan.id, after: false) {
@@ -321,6 +351,7 @@ private struct PlanRowDrop: DropDelegate {
     let height: CGFloat
     @Binding var dragged: UUID?
     @Binding var marker: PlanDropMarker?
+    let allows: (UUID) -> Bool
     let move: (UUID, Bool) -> Bool
 
     static func provider(for id: UUID) -> NSItemProvider {
@@ -335,7 +366,7 @@ private struct PlanRowDrop: DropDelegate {
         dragged != nil && info.hasItemsConforming(to: [Self.type])
     }
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard let dragged, dragged != plan else {
+        guard let dragged, dragged != plan, allows(dragged) else {
             if marker?.plan == plan { marker = nil }
             return DropProposal(operation: .cancel)
         }
@@ -352,7 +383,7 @@ private struct PlanRowDrop: DropDelegate {
     }
 }
 
-private enum PlanMoreAction { case edit, important, move, delete, up, down }
+private enum PlanMoreAction { case edit, important, today, move, delete, up, down }
 
 private struct PlanMorePanel: View {
     @Environment(\.palette) var p
@@ -378,6 +409,10 @@ private struct PlanMorePanel: View {
             rule
             option(plan.important ? "중요계획 해제" : "중요계획", "plan-star", "star", p.star, .important)
             rule
+            if plan.day < .today && !plan.done {
+                option("오늘로 옮기기", "", "arrow.uturn.right", p.icon, .today)
+                rule
+            }
             option("날짜 옮기기", "plan-date", "calendar", p.redText, .move)
             rule
             option("삭제하기", "plan-delete", "xmark.circle", p.redText, .delete)
@@ -513,6 +548,44 @@ struct MoveSheet: View {
                 if store.setPlan(copy) { onMove(copy.day); dismiss() }
             }.keyboardShortcut(.defaultAction).disabled(date == plan.day)
         }
+    }
+}
+
+/// Unfinished plans from earlier days, to bring to today one at a time or all at once.
+struct OverdueSheet: View {
+    @EnvironmentObject var store: NotebookStore
+    @Environment(\.dismiss) var dismiss
+    @Environment(\.palette) var p
+    var body: some View {
+        let plans = store.overduePlans()
+        SheetBody(title: "못한 지난 계획", width: 462) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(plans) { plan in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(plan.text).font(.eong(18, plan.important ? .semibold : .medium)).lineLimit(2)
+                                Text(plan.day.year == Day.today.year ? plan.day.shortLabel : plan.day.fullLabel)
+                                    .font(.eong(15)).foregroundStyle(p.muted)
+                            }
+                            Spacer(minLength: 0)
+                            ActionButton(title: "오늘로") { bring([plan]) }
+                                .accessibilityLabel("\(plan.text) 오늘로 옮기기")
+                        }
+                        .padding(.vertical, 8)
+                        if plan.id != plans.last?.id { Rectangle().fill(p.menuDivider).frame(height: 1) }
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(320, CGFloat(plans.count) * 61))
+        } footer: {
+            ActionButton(title: "닫기") { dismiss() }.keyboardShortcut(.cancelAction)
+            ActionButton(title: "모두 오늘로", tone: .primary) { bring(plans) }.keyboardShortcut(.defaultAction)
+        }
+    }
+    private func bring(_ plans: [Plan]) {
+        if store.bringToToday(plans), store.overduePlans().isEmpty { dismiss() }
     }
 }
 

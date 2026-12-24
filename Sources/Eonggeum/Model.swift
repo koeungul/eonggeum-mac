@@ -244,13 +244,37 @@ final class NotebookStore: ObservableObject {
         }
     }
     func goals(on day: Day) -> [Goal] { book.goals.filter { $0.includes(day) } }
+    /// Finished plans sink to the bottom; each part keeps the person's own order.
     func plans(on day: Day) -> [Plan] {
+        let all = sortedPlans(on: day)
+        return all.filter { !$0.done } + all.filter(\.done)
+    }
+    // Ignores what is finished, so undoing a finished plan returns it to its old place.
+    private func sortedPlans(on day: Day) -> [Plan] {
         let sameDay = book.plans.filter { $0.day == day }
         let defaultOrder = sameDay.filter(\.important) + sameDay.filter { !$0.important }
         guard let order = book.planOrder?[day.id] else { return defaultOrder }
         var pending = Dictionary(uniqueKeysWithValues: defaultOrder.map { ($0.id, $0) })
         let ordered = order.compactMap { pending.removeValue(forKey: $0) }
         return ordered + defaultOrder.filter { pending[$0.id] != nil }
+    }
+    /// Unfinished plans from earlier days, the most recent day first.
+    func overduePlans(before today: Day = .today) -> [Plan] {
+        Set(book.plans.filter { $0.day < today && !$0.done }.map(\.day)).sorted(by: >)
+            .flatMap { plans(on: $0).filter { !$0.done } }
+    }
+    /// Brings unfinished plans to today in one step, important ones first.
+    @discardableResult
+    func bringToToday(_ plans: [Plan], today: Day = .today) -> Bool {
+        let ids = Set(plans.map(\.id))
+        return commit { next in
+            for index in next.plans.indices where ids.contains(next.plans[index].id) {
+                next.planOrder?[next.plans[index].day.id]?.removeAll { $0 == next.plans[index].id }
+                next.plans[index].day = today
+            }
+            let important = plans.filter(\.important).map(\.id)
+            next.planOrder?[today.id]?.insert(contentsOf: important, at: 0)
+        }
     }
     func flower(on day: Day) -> Int {
         let list = plans(on: day)
@@ -302,8 +326,10 @@ final class NotebookStore: ObservableObject {
     }
     @discardableResult
     func movePlan(_ id: UUID, relativeTo anchor: UUID, after: Bool, on day: Day) -> Bool {
-        var order = plans(on: day).map(\.id)
-        guard id != anchor, order.contains(id), order.contains(anchor) else { return false }
+        let all = sortedPlans(on: day)
+        var order = all.map(\.id)
+        guard id != anchor, let moving = all.first(where: { $0.id == id }), let target = all.first(where: { $0.id == anchor }),
+              moving.done == target.done else { return false }
         order.removeAll { $0 == id }
         guard let index = order.firstIndex(of: anchor) else { return false }
         order.insert(id, at: index + (after ? 1 : 0))
